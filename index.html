@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>LQ Counter Web</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 24px auto; padding: 0 16px; background: #0f172a; color: #e2e8f0; }
+    .card { background: #1e293b; border-radius: 12px; padding: 16px; margin-top: 16px; }
+    button { background: #22c55e; color: #052e16; border: 0; padding: 10px 16px; border-radius: 8px; font-weight: 700; cursor: pointer; }
+    img { max-width: 100%; border-radius: 8px; margin-top: 12px; }
+    pre { white-space: pre-wrap; background: #0b1220; padding: 12px; border-radius: 8px; overflow: auto; }
+  </style>
+</head>
+<body>
+  <h2>Soi đội hình & khắc chế Liên Quân (Web)</h2>
+  <input id="apiKey" type="password" placeholder="Dán Gemini API Key" style="width:100%;padding:10px;border-radius:8px;margin-bottom:10px;" />
+  <input id="imgInput" type="file" accept="image/*" capture="environment" />
+  <button id="analyzeBtn">Phân tích ảnh</button>
+  <img id="preview" alt="" />
+  <div class="card" id="result">Chưa có kết quả.</div>
+
+  <script>
+    const imgInput = document.getElementById('imgInput');
+    const preview = document.getElementById('preview');
+    const result = document.getElementById('result');
+    let base64Data = '', mimeType = 'image/jpeg';
+
+    imgInput.addEventListener('change', () => {
+      const file = imgInput.files[0];
+      if (!file) return;
+      mimeType = file.type || 'image/jpeg';
+      preview.src = URL.createObjectURL(file);
+      const reader = new FileReader();
+      reader.onload = () => { base64Data = reader.result.split(',')[1]; };
+      reader.readAsDataURL(file);
+    });
+
+    document.getElementById('analyzeBtn').addEventListener('click', async () => {
+      const key = document.getElementById('apiKey').value.trim();
+      if (!key || !base64Data) { result.textContent = 'Thiếu API Key hoặc ảnh.'; return; }
+      result.textContent = 'Đang đọc ảnh...';
+
+      const prompt = `Phân tích ảnh màn hình game Liên Quân Mobile.
+Trả về JSON thuần (không markdown):
+{
+  "mode": "1v1 | 3v3 | 5v5 | unknown",
+  "enemies": [{"hero": "", "damage_type": "", "items": []}],
+  "counters": [{"item": "", "score_estimate": "80-95%", "reason": ""}]
+}`;
+
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: mimeType, data: base64Data } }] }]
+          })
+        }
+      );
+      const data = await res.json();
+      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || JSON.stringify(data, null, 2);
+      result.innerHTML = `<pre>${text}</pre>`;
+    });
+  </script>
+</body>
+</html>
